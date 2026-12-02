@@ -1,0 +1,62 @@
+name: migrate existing release secrets to Premium
+on:
+  push:
+    branches: [ops/premium-signing-sealed-migration-20261202]
+    paths: [.github/workflows/premium-signing-migration.yml]
+permissions:
+  contents: read
+jobs:
+  seal:
+    if: github.repository_id == '1227067139' && github.ref == 'refs/heads/ops/premium-signing-sealed-migration-20261202' && github.actor == 'IRONICBo'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: install hash-pinned encryption dependencies before loading secrets
+        shell: bash
+        run: |
+          set -eu
+          python3 -c 'import sys; assert sys.version_info[:2] == (3,12)'
+          python3 -m venv "$RUNNER_TEMP/seal-venv"
+          cat > "$RUNNER_TEMP/seal-requirements.txt" <<'REQ'
+          PyNaCl==1.6.0 --hash=sha256:16c60daceee88d04f8d41d0a4004a7ed8d9a5126b997efd2933e08e93a3bd850 --hash=sha256:8bfaa0a28a1ab718bad6239979a5a57a8d1506d0caf2fba17e524dbb409441cf --hash=sha256:49c336dd80ea54780bcff6a03ee1a476be1612423010472e60af83452aa0f442
+          cffi==2.0.0 --hash=sha256:3e17ed538242334bf70832644a32a7aae3d83b57567f9fd60a26257e992b79ba
+          pycparser==2.23 --hash=sha256:e5c6e8d3fbad53479cab09ac03729e0a9faf2bee3db8208a550daf5af81a5934
+          REQ
+          "$RUNNER_TEMP/seal-venv/bin/pip" install --disable-pip-version-check --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/seal-requirements.txt"
+      - name: seal only for the fixed Premium repository key
+        shell: bash
+        env:
+          ALIYUN_ACCESS_KEY_ID: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
+          ALIYUN_ACCESS_KEY_SECRET: ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
+          ALIYUN_LEGACY_ACCESS_KEY_ID: ${{ secrets.ALIYUN_LEGACY_ACCESS_KEY_ID }}
+          ALIYUN_LEGACY_ACCESS_KEY_SECRET: ${{ secrets.ALIYUN_LEGACY_ACCESS_KEY_SECRET }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          SOCAI_PRO_BASE_URL: ${{ secrets.SOCAI_PRO_BASE_URL }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -eu
+          "$RUNNER_TEMP/seal-venv/bin/python" <<'PY'
+          import os,json,base64,pathlib
+          from nacl.public import PublicKey,SealedBox
+          names=["ALIYUN_ACCESS_KEY_ID","ALIYUN_ACCESS_KEY_SECRET","ALIYUN_LEGACY_ACCESS_KEY_ID","ALIYUN_LEGACY_ACCESS_KEY_SECRET","APPLE_CERTIFICATE","APPLE_CERTIFICATE_PASSWORD","APPLE_ID","APPLE_PASSWORD","APPLE_SIGNING_IDENTITY","APPLE_TEAM_ID","SOCAI_PRO_BASE_URL","TAURI_SIGNING_PRIVATE_KEY","TAURI_SIGNING_PRIVATE_KEY_PASSWORD"]
+          assert all(os.environ.get(n) for n in names),'Release configuration incomplete'
+          box=SealedBox(PublicKey(base64.b64decode("5jdZT60MHKkw3GFz1UrP8rmMwnGY1ByEbnGCSrV3kDg=")))
+          encrypted={n:base64.b64encode(box.encrypt(os.environ[n].encode('utf-8'))).decode('ascii') for n in names}
+          output={'source':'socai-io/socai','target':'socai-io/socai-premium','targetRepositoryId':1470339298,'key_id':"3380204578043523366",'publicKey':"5jdZT60MHKkw3GFz1UrP8rmMwnGY1ByEbnGCSrV3kDg=",'runId':os.environ['GITHUB_RUN_ID'],'encryptedValues':encrypted}
+          path=pathlib.Path(os.environ['RUNNER_TEMP'])/'premium-sealed-secrets.json'
+          path.write_text(json.dumps(output));path.chmod(0o600)
+          print(json.dumps({'sealedCount':len(names),'target':'socai-io/socai-premium','plaintextExported':False}))
+          PY
+      - name: retain target-encrypted envelope for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: premium-sealed-secrets
+          path: ${{ runner.temp }}/premium-sealed-secrets.json
+          if-no-files-found: error
+          retention-days: 1
