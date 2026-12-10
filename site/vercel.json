@@ -10,6 +10,14 @@
   },
   "rewrites": [
     {
+      "source": "/neverfar",
+      "destination": "https://agentcn-api.socai.io/neverfar/"
+    },
+    {
+      "source": "/neverfar/:path*",
+      "destination": "https://agentcn-api.socai.io/neverfar/:path*"
+    },
+    {
       "source": "/api/server/:path*",
       "destination": "https://agent-api.socai.io/:path*"
     },
