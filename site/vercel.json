@@ -14,8 +14,12 @@
       "destination": "https://agentcn-api.socai.io/neverfar/"
     },
     {
-      "source": "/neverfar/:path*",
-      "destination": "https://agentcn-api.socai.io/neverfar/:path*"
+      "source": "/neverfar/",
+      "destination": "https://agentcn-api.socai.io/neverfar/"
+    },
+    {
+      "source": "/neverfar/:path(.*)",
+      "destination": "https://agentcn-api.socai.io/neverfar/:path"
     },
     {
       "source": "/api/server/:path*",
