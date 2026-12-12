@@ -36,4 +36,4 @@ pub use browser::{create_browser_session, release_browser_session, BrowserSessio
 pub use google::sign_in_with_google;
 pub use wechat::sign_in_with_wechat;
 
-pub(crate) use auth::telemetry_account_snapshot;
+pub(crate) use auth::{telemetry_account_snapshot, AccountTelemetrySnapshot};
