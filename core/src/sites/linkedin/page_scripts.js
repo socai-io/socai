@@ -6,6 +6,10 @@
   const COMPANY_LANDING_PATH = /^\/(?:company|showcase)\/[^/?#]+\/?$/i;
   const POST_PATH = /\/(?:posts\/|feed\/update\/urn:li:)/i;
   const SEARCH_PATH = /^\/search\/results\/(people|content|companies|all)\/?/i;
+  // Heading LinkedIn puts on each content search card, by UI language.
+  const FEED_POST_HEADING = /^(?:Feed post|Publicación en el feed|Publicação no feed)$/i;
+  // Connection degree suffix: English (1st, 2nd, 3rd+) and Spanish (1er, 2º, 3er+).
+  const CONNECTION_DEGREE = /^(?:•\s*)?(?:1st|2nd|3rd\+?|1er|2º|2do|3er\+?)$/i;
 
   function cleanText(value, maxLength) {
     const raw = typeof value === 'string'
@@ -203,7 +207,7 @@
     }
 
     function inspect(value, depth, parsedPayload) {
-      if (value == null || depth > 18 || inspected > 1500 || remainingBytes <= 0 || candidates.size > 1) return;
+      if (value == null || depth > 40 || inspected > 1500 || remainingBytes <= 0 || candidates.size > 1) return;
       inspected += 1;
       if (typeof value === 'string') {
         if (value.length > remainingBytes) return;
@@ -302,7 +306,7 @@
   }
 
   function stripConnectionDegree(value) {
-    return cleanText(value, 500).replace(/\s*[•·]\s*(?:1st|2nd|3rd\+?).*$/i, '').trim();
+    return cleanText(value, 500).replace(/\s*[•·]\s*(?:1st|2nd|3rd\+?|1er|2º|2do|3er\+?).*$/i, '').trim();
   }
 
   function authorNameFromLink(link) {
@@ -532,7 +536,7 @@
     if (nested) return false;
     if (resultType === 'content') {
       const heading = firstText(node, ['h2'], 100);
-      return !!firstNode(node, ['[data-testid="expandable-text-box"]']) && /^Feed post$/i.test(heading);
+      return !!firstNode(node, ['[data-testid="expandable-text-box"]']) && FEED_POST_HEADING.test(heading);
     }
     return resultLinks(node, resultType).length > 0;
   }
@@ -644,7 +648,7 @@
         '[data-ad-preview="message"]',
       ], 3000);
       const cardLines = cleanText(card, 5000).split('\n').map((line) => line.trim()).filter(Boolean);
-      const connectionDegree = cardLines.find((line) => /^(?:•\s*)?(?:1st|2nd|3rd\+?)$/i.test(line)) || '';
+      const connectionDegree = cardLines.find((line) => CONNECTION_DEGREE.test(line)) || '';
       const followers = cardLines.find((line) => /\b[\d,.]+[KM]?\s+followers?\b/i.test(line)) || '';
       const mutualConnections = cardLines.find((line) => /\bmutual connections?\b/i.test(line)) || '';
       const detailLines = cardLines.filter((line) => line !== title && line !== connectionDegree &&

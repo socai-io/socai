@@ -122,6 +122,43 @@ test('content search recovers the canonical activity URL from the semantic card 
   assert.equal(typeof scripts.renderedCommentState, 'function');
 });
 
+test('content search reads Spanish cards whose activity payload is deeply nested', () => {
+  // LinkedIn in Spanish (2026-12): heading «Publicación en el feed», degree «3er+», and the
+  // FeedUpdateServedEvent breadcrumb about 16 React levels below the card.
+  const profile = new FakeNode({
+    text: 'Marina Medvetskaia\n• 3er+',
+    href: 'https://www.linkedin.com/in/marinamedvetskaia/',
+  });
+  const body = new FakeNode({ text: '12 UX laws on one screen.' });
+  const heading = new FakeNode({ text: 'Publicación en el feed' });
+  const card = new FakeNode({
+    role: 'listitem',
+    selectors: {
+      h2: [heading],
+      'a[href*="/in/"], a[href*="/posts/"], a[href*="/feed/update/urn:li:"]': [profile],
+      'a[href*="/in/"]': [profile],
+      'a[href*="/in/"][aria-label]': [],
+      'a[href*="/posts/"], a[href*="/feed/update/urn:li:"]': [],
+      '[data-testid="expandable-text-box"]': [body],
+    },
+  });
+  const activityId = '7532097144602697728';
+  const breadcrumb = JSON.stringify({ requestId: 'no-request-id', updateUrn: `urn:li:activity:${activityId}` });
+  const payload = JSON.stringify(['$', '$L47', null, { trackingScope: [{
+    topicName: 'FeedUpdateServedEvent',
+    breadcrumb: { content: { type: 'Buffer', data: Array.from(Buffer.from(breadcrumb)) } },
+  }] }]);
+  let nested = { _payload: { value: payload } };
+  for (let level = 0; level < 6; level += 1) nested = { props: { children: nested } };
+  card.__reactProps$fixture = { children: [null, null, null, null, { _payload: { value: nested } }] };
+
+  const results = loadScripts({ semanticCards: [card] }).searchResults({ result_type: 'content', limit: 5 });
+
+  assert.equal(results.length, 1);
+  assert.equal(results[0].url, `https://www.linkedin.com/feed/update/urn:li:activity:${activityId}/`);
+  assert.equal(results[0].title, 'Marina Medvetskaia');
+});
+
 test('semantic content search rejects unrelated and nested list items', () => {
   const profile = new FakeNode({
     text: 'Recommended Member',
