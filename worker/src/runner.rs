@@ -1167,7 +1167,10 @@ async fn execute_run_inner(
         }
     }
     let mut config = AgentRunConfig {
-        model_previews: matches!(llm_provider.provider(), "openrouter" | "deepseek"),
+        model_previews: matches!(
+            llm_provider.provider(),
+            "openrouter" | "trustedrouter" | "deepseek"
+        ),
         initial_skills: spec.research.initial_skills(),
         max_steps: spec.research.max_steps(),
         run_id: Some(spec.run_id.clone()),

@@ -42,6 +42,7 @@ const PROVIDER_ORDER: &[Provider] = &[
     Provider::Doubao,
     Provider::DeepSeek,
     Provider::OpenRouter,
+    Provider::TrustedRouter,
     Provider::OpenAI,
     Provider::Anthropic,
 ];

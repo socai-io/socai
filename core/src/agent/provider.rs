@@ -31,6 +31,8 @@ pub enum Provider {
     DeepSeek,
     /// OpenRouter's OpenAI-compatible gateway.
     OpenRouter,
+    /// TrustedRouter's OpenAI-compatible gateway.
+    TrustedRouter,
 }
 
 impl Provider {
@@ -45,6 +47,7 @@ impl Provider {
             Provider::Doubao => "doubao",
             Provider::DeepSeek => "deepseek",
             Provider::OpenRouter => "openrouter",
+            Provider::TrustedRouter => "trustedrouter",
         }
     }
 
@@ -59,6 +62,7 @@ impl Provider {
             "doubao" => Some(Self::Doubao),
             "deepseek" => Some(Self::DeepSeek),
             "openrouter" | "router" => Some(Self::OpenRouter),
+            "trustedrouter" => Some(Self::TrustedRouter),
             _ => None,
         }
     }
@@ -267,6 +271,15 @@ pub static PROVIDERS: &[ProviderConfig] = &[
         // OpenRouter model ids include the upstream provider prefix. Require
         // explicit provider selection so `openai/...` is never mistaken for
         // the direct OpenAI API.
+        model_prefixes: &[],
+    },
+    ProviderConfig {
+        provider: Provider::TrustedRouter,
+        display_name: "TrustedRouter",
+        default_model: "openai/gpt-6-luna",
+        env_keys: &["TRUSTEDROUTER_API_KEY"],
+        base_url: Some("https://api.trustedrouter.com/v1"),
+        // Model ids carry the upstream provider prefix, as on OpenRouter.
         model_prefixes: &[],
     },
 ];
@@ -684,6 +697,10 @@ mod tests {
             Provider::from_name("OpenRouter"),
             Some(Provider::OpenRouter)
         );
+        assert_eq!(
+            Provider::from_name("TrustedRouter"),
+            Some(Provider::TrustedRouter)
+        );
         assert_eq!(Provider::from_name("nope"), None);
     }
 
@@ -699,6 +716,7 @@ mod tests {
             Provider::Doubao,
             Provider::DeepSeek,
             Provider::OpenRouter,
+            Provider::TrustedRouter,
         ] {
             let cfg = config_for(p);
             assert_eq!(cfg.provider, p);

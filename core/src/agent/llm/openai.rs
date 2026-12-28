@@ -1229,7 +1229,10 @@ impl Backend for OpenAICompatBackend {
         max_tokens: u32,
         preview: &ModelPreview<'_>,
     ) -> anyhow::Result<LLMResponse> {
-        if !matches!(self.provider, Provider::Socai | Provider::OpenRouter | Provider::DeepSeek) {
+        if !matches!(
+            self.provider,
+            Provider::Socai | Provider::OpenRouter | Provider::TrustedRouter | Provider::DeepSeek
+        ) {
             return self.send(system, messages, tools, max_tokens).await;
         }
         if self.provider == Provider::DeepSeek {
@@ -1313,6 +1316,10 @@ impl OpenAICompatBackend {
         }
         if let Some(task_id) = &self.task_id {
             request = request.header("X-Socai-Task-ID", task_id);
+        }
+        if self.provider == Provider::TrustedRouter {
+            // TrustedRouter reports usage by app name.
+            request = request.header("X-Title", "socai");
         }
         if preview.is_some() {
             request = request.header(reqwest::header::ACCEPT, "text/event-stream, application/json");
@@ -1446,7 +1453,10 @@ impl OpenAICompatBackend {
             &provider_usage,
             true,
         );
-        if self.provider == Provider::OpenRouter {
+        if matches!(
+            self.provider,
+            Provider::OpenRouter | Provider::TrustedRouter
+        ) {
             usage.record_model(response_model);
         }
         Ok(LLMResponse {
